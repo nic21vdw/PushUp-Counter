@@ -33,6 +33,7 @@ export function hudModel(state, context = {}) {
     now = Date.now(),
     tracking = null,
     cameraDown = false,
+    spectator = false,
   } = context;
   const session = state.session ?? null;
   const done = (state.done ?? 0) + pendingReps;
@@ -46,7 +47,8 @@ export function hudModel(state, context = {}) {
 
   let phase = session?.phase ?? "ready";
   let phaseText = "READY";
-  if (phase === "active") phaseText = `SET ${session.setNumber} LIVE`;
+  if (phase === "active")
+    phaseText = `SET ${session.setNumber}${spectator ? "" : " LIVE"}`;
   if (phase === "rest") {
     const since = session.restStartedAt
       ? Date.parse(session.restStartedAt)
@@ -58,7 +60,7 @@ export function hudModel(state, context = {}) {
     phase = "done";
     phaseText = "GOAL COMPLETE";
   }
-  if (session && session.requireArm === false && phase === "ready")
+  if (!spectator && session?.requireArm === false && phase === "ready")
     phaseText = "COUNTING";
 
   // Uncertainty is said in words while a set is running, and never changes the
@@ -87,7 +89,10 @@ export function hudModel(state, context = {}) {
     !fromSubs && target !== null && target > done ? target : null;
   const next =
     nextMilestone && (nextGoal === null || nextMilestone.at <= nextGoal)
-      ? { at: nextMilestone.at, label: nextMilestone.label || "MILESTONE" }
+      ? {
+          at: nextMilestone.at,
+          label: spectator ? "MILESTONE" : nextMilestone.label || "MILESTONE",
+        }
       : nextGoal !== null
         ? { at: nextGoal, label: "GOAL" }
         : null;
@@ -107,7 +112,7 @@ export function hudModel(state, context = {}) {
         }))
     : [];
   const progressText = next
-    ? `NEXT: ${next.label}`
+    ? `NEXT${spectator ? "" : ":"} ${next.label}`
     : complete
       ? "GOAL COMPLETE"
       : goalOnly

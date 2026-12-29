@@ -114,7 +114,7 @@ labelEl.textContent =
     ? "PUSH-UPS"
     : options.label;
 labelEl.hidden = options.label === "";
-panel.classList.add("ready");
+if (!spectator) panel.classList.add("ready");
 
 /* ---------------------------------------------------------------- status */
 
@@ -260,8 +260,10 @@ function render() {
     display: options.display,
     tracking: lastTracking,
     cameraDown,
+    spectator,
   });
 
+  if (spectator) panel.classList.add("ready");
   countEl.textContent = hud.big;
   countEl.style.setProperty(
     "--fit",
@@ -361,7 +363,9 @@ let celebrateTimer = null;
 
 function showCelebration(c) {
   celebrateTitle.textContent = CELEBRATION_TITLE[c.kind] ?? "NICE!";
-  celebrateText.textContent = c.label ?? "";
+  celebrateText.textContent = spectator
+    ? `${format(serverState.done)} PUSH-UPS`
+    : (c.label ?? "");
   clearTimeout(celebrateTimer);
   celebrateEl.hidden = false;
   celebrateTimer = setTimeout(() => {
@@ -1184,7 +1188,8 @@ async function boot() {
     /* the SSE connection below will fill this in */
   }
 
-  startHype().catch((err) => console.error(err));
+  if (!spectator || options.fx || options.demo)
+    startHype().catch((err) => console.error(err));
 
   // The tile is the point of this layout, so open the camera whenever it is
   // shown — even with counting off, a display-only duplicate still wants the

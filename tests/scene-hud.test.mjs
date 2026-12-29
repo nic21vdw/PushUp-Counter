@@ -41,6 +41,31 @@ test("the scene reads DONE / TARGET with reps in flight already counted", () => 
   assert.deepEqual(hud.ticks, []);
 });
 
+test("a spectator sees the confirmed count and milestone without camera or reward claims", () => {
+  const view = { spectator: true };
+  const state = {
+    done: 41,
+    credited: 14,
+    session: session({
+      targetSource: "subs",
+      target: 16,
+      requireArm: false,
+      milestones: [{ at: 50, label: "Victory lap" }],
+    }),
+  };
+  const hud = hudModel(state, view);
+  assert.equal(hud.big, "41");
+  assert.equal(hud.phaseText, "SET 2");
+  assert.equal(hud.targetText, "2 LEFT");
+  assert.equal(hud.progressText, "NEXT MILESTONE");
+  assert.equal(hud.progressCount, "41 / 50");
+  assert.equal(hud.fraction, 0.82);
+  state.session.phase = "ready";
+  assert.equal(hudModel(state, view).phaseText, "READY");
+  assert.equal(hudModel(state).progressText, "NEXT: Victory lap");
+  assert.equal(hudModel(state).phaseText, "COUNTING");
+});
+
 test("rest shows a timer, a scene pause says paused, a finished goal says so", () => {
   const now = Date.parse("2026-10-30T20:00:00Z");
   const rest = hudModel(
