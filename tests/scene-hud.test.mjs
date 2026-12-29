@@ -33,7 +33,7 @@ const session = (over = {}) => ({
 test("the scene reads DONE / TARGET with reps in flight already counted", () => {
   const hud = hudModel({ done: 19, session: session() }, { pendingReps: 1 });
   assert.equal(hud.big, "20");
-  assert.equal(hud.targetText, "50");
+  assert.equal(hud.targetText, "GOAL 50");
   assert.equal(hud.phaseText, "SET 2 LIVE");
   assert.equal(hud.progressText, "NEXT: Chat picks the next game");
   assert.equal(hud.progressCount, "20 / 25");
@@ -149,7 +149,7 @@ test("the next real milestone remains visible after the goal is completed", () =
       ],
     }),
   });
-  assert.equal(hud.targetText, "10");
+  assert.equal(hud.targetText, "GOAL 10");
   assert.equal(hud.progressText, "NEXT: Chat picks the next game");
   assert.equal(hud.progressCount, "21 / 25");
   assert.equal(hud.fraction, 21 / 25);
@@ -174,4 +174,53 @@ test("the closest target wins and undo restores progress without inventing a tar
   });
   assert.equal(none.progressText, "NO TARGET SET");
   assert.equal(none.fraction, 0);
+});
+
+const subscriberState = (done, owed = 13) => ({
+  done,
+  credited: done - 11,
+  surplus: 11,
+  owed,
+  left: owed - (done - 11),
+  streamStartedAt: "today",
+  session: session({
+    target: owed,
+    targetSource: "subs",
+    boss: {
+      name: "Gravity Golem",
+      hp: 0,
+      maxHp: owed,
+      stage: "Defeated",
+      stageIndex: 3,
+    },
+  }),
+});
+
+test("surplus cannot defeat a new subscriber boss, but counts for milestones", () => {
+  const hud = hudModel(subscriberState(21));
+  assert.equal(hud.big, "21");
+  assert.equal(hud.targetText, "3 LEFT");
+  assert.equal(hud.complete, false);
+  assert.equal(hud.boss.hpText, "3 / 13 HP");
+  assert.equal(hud.boss.stage, "Crumbling");
+  assert.equal(hud.progressCount, "21 / 25");
+  assert.equal(hudModel(subscriberState(24)).targetText, "CLEARED");
+  const noMilestones = subscriberState(21);
+  noMilestones.session.milestones = [];
+  assert.equal(hudModel(noMilestones).progressCount, "10 / 13");
+});
+
+test("a subscriber boss falls only on payment, once, including across undo and reload", () => {
+  const gate = new CelebrationGate();
+  const debt = subscriberState(21);
+  assert.deepEqual(gate.take(debt), []);
+  debt.session.celebrations = [{ id: "old", kind: "boss" }];
+  assert.deepEqual(gate.take(debt), []);
+  assert.equal(gate.take(subscriberState(24))[0].kind, "boss");
+  assert.deepEqual(gate.take(subscriberState(23)), []);
+  assert.deepEqual(gate.take(subscriberState(24)), []);
+  const reload = new CelebrationGate();
+  assert.deepEqual(reload.take(subscriberState(24)), []);
+  assert.deepEqual(reload.take(subscriberState(23)), []);
+  assert.deepEqual(reload.take(subscriberState(24)), []);
 });

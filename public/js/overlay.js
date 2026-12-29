@@ -26,6 +26,8 @@ import { hudModel, CelebrationGate, trackingQuality } from "./scene-hud.js";
 
 const params = new URLSearchParams(location.search);
 const options = parseOverlayOptions(params);
+const spectator = !options.count && !options.video;
+document.body.dataset.count = options.count ? "1" : "0";
 
 /**
  * This page is two things: the browser source OBS composites, and the window
@@ -77,6 +79,7 @@ const ticksEl = document.getElementById("ticks");
 const setlineEl = document.getElementById("setline");
 const bossEl = document.getElementById("boss");
 const bossName = document.getElementById("boss-name");
+let shownHp = null;
 const bossStage = document.getElementById("boss-stage");
 const bossFill = document.getElementById("boss-bar").querySelector("i");
 const bossHp = document.getElementById("boss-hp");
@@ -220,14 +223,17 @@ const client = new CounterClient({
     followServerDetection(state);
     director?.setComboGap(state.session?.streakGapMs);
     render();
-    for (const c of celebrations.take(state)) showCelebration(c);
-    if (
-      before?.session &&
-      state.session?.boss &&
-      before.session.boss &&
-      state.session.boss.hp < before.session.boss.hp
-    )
-      bossHit();
+    const rewards = celebrations.take(state);
+    if (before && state.done > before.done && rewards.length) {
+      showCelebration(rewards.at(-1));
+    } else if (
+      before &&
+      (state.done < before.done ||
+        state.streamStartedAt !== before.streamStartedAt)
+    ) {
+      clearTimeout(celebrateTimer);
+      celebrateEl.hidden = true;
+    }
     followServerHype(before, state);
     // Said on the tracker, not just the status page: this is the window that is
     // open while you decide whether the number in front of you is right.
@@ -257,6 +263,10 @@ function render() {
   });
 
   countEl.textContent = hud.big;
+  countEl.style.setProperty(
+    "--fit",
+    `${Math.min(17.2, 40 / hud.big.length)}cqw`,
+  );
   const shown =
     options.display === "left"
       ? Math.max(0, serverState.rawLeft ?? serverState.left ?? 0)
@@ -297,8 +307,11 @@ function render() {
   if (setlineEl.innerHTML !== setline) setlineEl.innerHTML = setline;
   setlineEl.hidden = !setline;
 
-  const boss = options.boss ? hud.boss : null;
-  bossEl.hidden = !boss || !options.video;
+  const boss = options.boss && options.hud !== "compact" ? hud.boss : null;
+  bossEl.hidden = !boss;
+  const hp = boss?.hpFraction ?? null;
+  if (shownHp !== null && hp !== null && hp < shownHp) bossHit();
+  shownHp = hp;
   if (boss) {
     bossName.textContent = boss.name;
     bossStage.textContent = boss.stage;
@@ -340,29 +353,19 @@ function bossHit() {
 
 const CELEBRATION_TITLE = {
   milestone: "MILESTONE",
-  goal: "GOAL COMPLETE",
-  boss: "BOSS DEFEATED",
+  goal: "GOAL CLEAR!",
+  boss: "K.O.!",
 };
-const CELEBRATE_MS = 3200;
+const CELEBRATE_MS = 2450;
 let celebrateTimer = null;
-const celebrationQueue = [];
 
 function showCelebration(c) {
-  celebrationQueue.push(c);
-  if (celebrationQueue.length === 1) playCelebration();
-}
-
-function playCelebration() {
-  const c = celebrationQueue[0];
-  if (!c) return;
-  celebrateTitle.textContent = CELEBRATION_TITLE[c.kind] ?? "NICE";
+  celebrateTitle.textContent = CELEBRATION_TITLE[c.kind] ?? "NICE!";
   celebrateText.textContent = c.label ?? "";
-  celebrateEl.hidden = false;
   clearTimeout(celebrateTimer);
+  celebrateEl.hidden = false;
   celebrateTimer = setTimeout(() => {
     celebrateEl.hidden = true;
-    celebrationQueue.shift();
-    if (celebrationQueue.length) setTimeout(playCelebration, 250);
   }, CELEBRATE_MS);
 }
 
@@ -600,6 +603,7 @@ async function refreshCameraList() {
 // never will, so nothing here can reach the stream.
 let hideControls;
 function showControls() {
+  if (spectator) return;
   pointerSeen = true;
   document.body.dataset.pointer = "1";
   clearTimeout(hideControls);
@@ -903,7 +907,7 @@ async function startHype() {
   hypeTimer = setInterval(() => emit(director.tick(performance.now())), 1000);
   if (options.demo) runDemo();
 
-  if (options.fx && !reducedMotion) {
+  if (options.fx && !motionOff) {
     const ready = await within(loadStage(), STAGE_WAIT_MS);
     ready?.handle(opening);
   }
@@ -1063,11 +1067,33 @@ async function openCamera(name) {
     console.error(err);
     setStatus("camera", await describeCameraFailure(err));
     setCameraDown(true);
+    scheduleCameraRetry(err, name);
     return false;
   }
 }
 
+let retryTimer = null;
+let retryAttempt = 0;
+function scheduleCameraRetry(err, name) {
+  if (
+    !options.count ||
+    !name ||
+    options.demo ||
+    retryAttempt >= 3 ||
+    !["NotReadableError", "AbortError", "NotFoundError"].includes(err?.name)
+  )
+    return;
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => {
+    if (cameraDown && activeCamera === name) switchCamera(name);
+  }, [1500, 4000, 8000][retryAttempt++]);
+}
+
 function setCameraDown(down) {
+  if (!down) {
+    clearTimeout(retryTimer);
+    retryAttempt = 0;
+  }
   if (cameraDown === down) return;
   cameraDown = down;
   render();
@@ -1079,7 +1105,7 @@ function setCameraDown(down) {
  * page's URL stands, so a source keeps opening the webcam it was pasted with.
  */
 function followServerCamera(state) {
-  if (!state.cameraChosen) return;
+  if (spectator || !state.cameraChosen) return;
   const name = state.camera ?? null;
   if (name === activeCamera) return;
   switchCamera(name);
@@ -1133,6 +1159,7 @@ function matches(label, wanted) {
 // OBS reloads a browser source when the scene comes back; release the camera on
 // the way out so the next load isn't fighting a stream that never stopped.
 window.addEventListener("pagehide", () => {
+  clearTimeout(retryTimer);
   tracker?.stop();
   client.stop();
   repSound.stop();
@@ -1169,14 +1196,17 @@ async function boot() {
     } catch (err) {
       console.error(err);
       setStatus("camera", await describeCameraFailure(err));
-      if (options.count) setCameraDown(true);
+      if (options.count) {
+        setCameraDown(true);
+        scheduleCameraRetry(err, activeCamera);
+      }
     }
     // Camera labels only exist once permission has been granted, so the list
     // in the options panel is filled in after the first attempt, failed or not.
     await refreshCameraList().catch((err) => console.error(err));
   }
 
-  await buildOptions().catch((err) => console.error(err));
+  if (!spectator) await buildOptions().catch((err) => console.error(err));
 
   if (!options.demo) {
     client.connect();

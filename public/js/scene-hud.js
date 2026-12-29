@@ -1,3 +1,5 @@
+import { bossView } from "./session-model.js";
+
 /**
  * What the push-up scene shows, worked out from the server's state.
  *
@@ -35,7 +37,12 @@ export function hudModel(state, context = {}) {
   const session = state.session ?? null;
   const done = (state.done ?? 0) + pendingReps;
   const target = session?.target ?? (state.owed > 0 ? state.owed : null);
-  const complete = target !== null && done >= target;
+  const fromSubs = session?.targetSource === "subs";
+  const credited = fromSubs
+    ? (state.credited ?? (state.done ?? 0) - (state.surplus ?? 0)) + pendingReps
+    : done;
+  const remaining = Math.max(0, (target ?? 0) - credited);
+  const complete = target !== null && remaining === 0;
 
   let phase = session?.phase ?? "ready";
   let phaseText = "READY";
@@ -64,23 +71,31 @@ export function hudModel(state, context = {}) {
   const rawLeft = (state.rawLeft ?? state.left ?? 0) - pendingReps;
   const big = display === "left" ? format(Math.max(0, rawLeft)) : format(done);
   const targetText =
-    display === "goal" && target !== null ? `${format(target)}` : null;
+    display !== "goal" || target === null
+      ? null
+      : fromSubs
+        ? remaining
+          ? `${format(remaining)} LEFT`
+          : "CLEARED"
+        : `GOAL ${format(target)}`;
 
   const milestones = (session?.milestones ?? [])
     .filter((m) => Number.isFinite(m.at) && m.at > 0)
     .sort((a, b) => a.at - b.at);
   const nextMilestone = milestones.find((m) => m.at > done);
-  const nextGoal = target !== null && target > done ? target : null;
+  const nextGoal =
+    !fromSubs && target !== null && target > done ? target : null;
   const next =
     nextMilestone && (nextGoal === null || nextMilestone.at <= nextGoal)
       ? { at: nextMilestone.at, label: nextMilestone.label || "MILESTONE" }
       : nextGoal !== null
         ? { at: nextGoal, label: "GOAL" }
         : null;
-  const fraction = next
-    ? Math.min(1, Math.max(0, done / next.at))
-    : complete
-      ? 1
+  const goalOnly = !next && target !== null && target > 0;
+  const fraction = goalOnly
+    ? Math.min(1, Math.max(0, credited / target))
+    : next
+      ? Math.min(1, Math.max(0, done / next.at))
       : 0;
   const ticks = next
     ? milestones
@@ -95,11 +110,13 @@ export function hudModel(state, context = {}) {
     ? `NEXT: ${next.label}`
     : complete
       ? "GOAL COMPLETE"
-      : "NO TARGET SET";
+      : goalOnly
+        ? "GOAL"
+        : "NO TARGET SET";
   const progressCount = next
     ? `${format(done)} / ${format(next.at)}`
-    : complete
-      ? `${format(done)} / ${format(target)}`
+    : goalOnly
+      ? `${format(credited)} / ${format(target)}`
       : `${format(done)} REPS`;
 
   const setline = session
@@ -113,7 +130,13 @@ export function hudModel(state, context = {}) {
       ].filter(Boolean)
     : [];
 
-  const boss = session?.boss ?? null;
+  const boss =
+    fromSubs && session.boss
+      ? bossView(
+          { boss: { enabled: true, name: session.boss.name } },
+          { done: credited, target },
+        )
+      : (session?.boss ?? null);
 
   return {
     phase,
@@ -138,6 +161,7 @@ export function hudModel(state, context = {}) {
     done,
     target,
     complete,
+    remaining,
   };
 }
 
@@ -148,10 +172,27 @@ export function hudModel(state, context = {}) {
 export class CelebrationGate {
   #seen = new Set();
   #primed = false;
+  #previous = null;
+  #cleared = new Set();
 
   /** @returns {Array<{id: string, kind: string, label: string}>} */
   take(state) {
-    const list = state?.session?.celebrations ?? [];
+    const session = state?.session;
+    const list = session?.celebrations ?? [];
+    const before = this.#previous;
+    this.#previous = state;
+    const subs = session?.targetSource === "subs";
+    const sameStream = before?.streamStartedAt === state?.streamStartedAt;
+    const cleared = subs && state.left === 0 && session.target > 0;
+    const key = `${state?.streamStartedAt}:${session?.target}`;
+    const won =
+      cleared &&
+      !this.#cleared.has(key) &&
+      sameStream &&
+      before?.left > 0 &&
+      state.done > before.done &&
+      session.target === before.session?.target;
+    if (cleared) this.#cleared.add(key);
     if (!this.#primed) {
       for (const c of list) this.#seen.add(c.id);
       this.#primed = true;
@@ -159,7 +200,16 @@ export class CelebrationGate {
     }
     const fresh = list.filter((c) => !this.#seen.has(c.id));
     for (const c of fresh) this.#seen.add(c.id);
-    return fresh;
+    if (!sameStream) return [];
+    if (!subs) return fresh;
+    const earned = fresh.filter((event) => event.kind === "milestone");
+    if (won && !earned.length)
+      earned.push({
+        id: key,
+        kind: session.boss ? "boss" : "goal",
+        label: session.boss ? session.boss.name : "All reps paid",
+      });
+    return earned;
   }
 }
 

@@ -92,9 +92,10 @@ The arrangement that works, and the one the OBS scene is built around:
 
 Two traps when checking this from a session:
 
-- `count=0&video=0` renders **nothing visible**. `video=0` hides the tile, and
-  the number is white text on a transparent page with no plate behind it. Use
-  `count=0` alone; the tile's own background is what makes the number readable.
+- `/overlay.html?count=0&video=0&setup=0` is a silent, transparent scoreboard.
+  It follows the tracker without opening a camera or sending telemetry or reps.
+  For subscriber goals, boss HP uses credited reps. Stream milestones use all
+  completed reps, including surplus. Verify both after a new subscriber arrives.
 - A `window_capture` does not sample while its scene is off program, so
   `GetSourceScreenshot` on it fails and `sourceWidth` reads `0x0` even when the
   window is open and the setting is correct. That is not a broken capture — cut
