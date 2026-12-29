@@ -49,6 +49,7 @@ const countEl = document.getElementById("count");
 const labelEl = document.getElementById("label");
 const progressEl = document.getElementById("progress");
 const progressText = document.getElementById("progress-text");
+const progressCount = document.getElementById("progress-count");
 const barFill = document.getElementById("bar").querySelector("i");
 const sublineEl = document.getElementById("subline");
 const tuneEl = document.getElementById("tune");
@@ -250,26 +251,26 @@ function render() {
   if (!serverState) return;
 
   const hud = hudModel(serverState, {
-    pendingReps,
     display: options.display,
     tracking: lastTracking,
     cameraDown,
   });
 
   countEl.textContent = hud.big;
-  const shown = options.display === "left" ? hud.big : hud.done;
+  const shown =
+    options.display === "left"
+      ? Math.max(0, serverState.rawLeft ?? serverState.left ?? 0)
+      : hud.done;
   if (lastShown !== null && shown !== lastShown) {
     countEl.classList.remove("bump");
     void countEl.offsetWidth; // restart the animation
     const better =
-      options.display === "left" ? hud.big < lastShown : shown > lastShown;
+      options.display === "left" ? shown < lastShown : shown > lastShown;
     countEl.style.setProperty("--pulse", better ? "#4ade80" : "#ff5a5a");
     countEl.classList.add("bump");
   }
   lastShown = shown;
-  renderPanelStatus(
-    (serverState.rawLeft ?? serverState.left ?? 0) - pendingReps,
-  );
+  renderPanelStatus(serverState.rawLeft ?? serverState.left ?? 0);
 
   targetEl.textContent = hud.targetText ?? "";
   targetEl.hidden = !hud.targetText;
@@ -288,6 +289,7 @@ function render() {
       .join("");
     if (ticksEl.innerHTML !== ticks) ticksEl.innerHTML = ticks;
     progressText.textContent = hud.progressText;
+    progressCount.textContent = hud.progressCount;
     progressEl.hidden = false;
   }
 
@@ -782,6 +784,9 @@ let shownCombo = -1;
 const currentHype = () => hypeState(serverState, pendingReps);
 
 function emit(events) {
+  events = events?.filter(
+    (event) => event.type !== "idle" && event.type !== "combo-break",
+  );
   if (events?.length) {
     try {
       stage?.handle(events);
@@ -848,7 +853,7 @@ function followServerHype(before, state) {
   if (!director) return;
   try {
     const now = currentHype();
-    stage?.setCount(now);
+    if (pendingReps === 0) stage?.setCount(now);
     if (!options.count) {
       for (let i = repsToReplay(before, state); i > 0; i -= 1) {
         emit(director.rep({ at: performance.now(), rep: null, ...now }));

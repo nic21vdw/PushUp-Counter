@@ -1268,6 +1268,301 @@
           opacity: 1;
         }
       }
+
+      #readout {
+        box-sizing: border-box;
+        padding: 12px 16px 14px;
+        border: 2px solid rgba(117, 232, 237, 0.88);
+        border-radius: 16px;
+        color: #fff;
+        background: linear-gradient(
+          145deg,
+          rgba(15, 29, 42, 0.96),
+          rgba(5, 12, 22, 0.96)
+        );
+        box-shadow:
+          0 4px 0 #06131f,
+          0 8px 20px rgba(0, 0, 0, 0.55);
+      }
+      body[data-layout="fill"] #readout,
+      body[data-layout="fill"][data-video="0"] #readout {
+        position: absolute;
+        left: 12px;
+        right: auto;
+        bottom: 12px;
+        width: min(410px, calc(100% - 24px));
+        padding: 12px 16px 14px;
+        background: linear-gradient(
+          145deg,
+          rgba(15, 29, 42, 0.96),
+          rgba(5, 12, 22, 0.96)
+        );
+      }
+      #state-row {
+        margin: 0 0 3px;
+        font-size: 12px;
+      }
+      #phase,
+      #trackchip {
+        padding: 3px 8px;
+      }
+      #countline {
+        gap: 12px;
+      }
+      #count {
+        font-size: var(--size, 88px);
+        font-weight: 900;
+        line-height: 0.92;
+        transform: none;
+        text-shadow:
+          0 3px 0 #154b61,
+          0 6px 0 #06121d,
+          0 8px 14px rgba(0, 0, 0, 0.8);
+      }
+      #target {
+        margin: 0;
+        font-size: 20px;
+        color: #fff0a0;
+        text-shadow: none;
+      }
+      #target::before {
+        content: "GOAL ";
+        font-size: 0.68em;
+        letter-spacing: 0.08em;
+      }
+      #label {
+        margin-top: 5px;
+        font-size: 13px;
+        line-height: 1;
+        color: #bceff0;
+        text-shadow: none;
+      }
+      #progress {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+        margin-top: 10px;
+        font-size: 12px;
+        opacity: 1;
+      }
+      #next-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      #progress-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-transform: uppercase;
+        color: #ffdf75;
+      }
+      #progress-count {
+        flex: none;
+        font-variant-numeric: tabular-nums;
+        color: #fff;
+      }
+      #bar {
+        width: 100%;
+        height: 11px;
+        min-height: 0;
+        background: #263747;
+        box-shadow: inset 0 1px 3px #000;
+      }
+      #bar i {
+        background: linear-gradient(90deg, #2cd5cb, #a5ec75 62%, #ffda5a);
+        box-shadow: none;
+      }
+      #bar i::after {
+        animation: none;
+        background: rgba(255, 255, 255, 0.16);
+        inset: 0 0 60%;
+        transform: none;
+      }
+      #setline,
+      #subline {
+        margin-top: 6px;
+        font-size: 12px;
+        color: #d0e5ed;
+      }
+      #combo {
+        display: none !important;
+      }
+      #tile,
+      #readout {
+        animation: none !important;
+      }
+      #boss {
+        top: 12px;
+        left: auto;
+        right: 12px;
+        transform: none;
+        box-sizing: border-box;
+        width: min(320px, 42%);
+        padding: 7px 10px 7px 7px;
+        border: 2px solid #cc9eff;
+        border-radius: 14px;
+        background: rgba(14, 19, 34, 0.94);
+        box-shadow:
+          0 4px 0 #090c16,
+          0 6px 18px rgba(0, 0, 0, 0.5);
+      }
+      #boss-art {
+        width: 46px;
+        height: 46px;
+      }
+      #boss-head {
+        font-size: 13px;
+        letter-spacing: 0.03em;
+      }
+      #boss-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #boss-bar {
+        height: 10px;
+      }
+      #boss-bar i {
+        background: linear-gradient(90deg, #f46a55, #ffbc4a);
+      }
+      #boss-hp {
+        font-size: 11px;
+      }
+      #celebrate {
+        top: 50%;
+        left: 50%;
+        width: min(440px, calc(100% - 48px));
+        box-sizing: border-box;
+        padding: 18px 26px;
+        border: 3px solid #fff1a0;
+        border-radius: 20px;
+        background: linear-gradient(145deg, #8e3b58, #291d3e 70%);
+        box-shadow:
+          0 5px 0 #3c1b31,
+          0 0 0 5px rgba(255, 198, 81, 0.32),
+          0 12px 28px rgba(0, 0, 0, 0.65);
+        transform: translate(-50%, -50%) rotate(-2deg);
+        animation: arcade-celebrate 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      #celebrate::before,
+      #celebrate::after {
+        content: "\2726";
+        position: absolute;
+        top: -22px;
+        font-size: 34px;
+        color: #ffdf6e;
+        text-shadow: 0 3px 0 #9a4c43;
+      }
+      #celebrate::before {
+        left: -14px;
+      }
+      #celebrate::after {
+        right: -14px;
+        top: auto;
+        bottom: -22px;
+      }
+      #celebrate b {
+        font-size: clamp(24px, 4vw, 42px);
+        line-height: 1.05;
+        color: #fff8db;
+      }
+      #celebrate span {
+        margin-top: 5px;
+        font-size: clamp(13px, 1.8vw, 20px);
+        color: #ffe28d;
+      }
+      @keyframes arcade-celebrate {
+        from {
+          opacity: 0;
+          transform: translate(-50%, -45%) rotate(2deg) scale(0.75);
+        }
+        to {
+          opacity: 1;
+          transform: translate(-50%, -50%) rotate(-2deg) scale(1);
+        }
+      }
+      body[data-motion="0"] #celebrate {
+        animation: none !important;
+      }
+      @media (max-height: 200px) {
+        body[data-layout="fill"] #readout,
+        body[data-layout="fill"][data-video="0"] #readout,
+        #readout {
+          left: 7px;
+          bottom: 7px;
+          width: min(290px, calc(100% - 14px));
+          padding: 7px 10px 8px;
+          border-radius: 11px;
+        }
+        #state-row {
+          margin-bottom: 2px;
+          font-size: 9px;
+        }
+        #phase,
+        #trackchip {
+          padding: 2px 6px;
+        }
+        #count {
+          font-size: min(var(--size, 88px), 56px);
+        }
+        #target {
+          font-size: 14px;
+        }
+        #label {
+          margin-top: 2px;
+          font-size: 10px;
+        }
+        #progress {
+          margin-top: 5px;
+          gap: 3px;
+          font-size: 10px;
+        }
+        #bar {
+          height: 7px;
+        }
+        #setline,
+        #subline {
+          display: none !important;
+        }
+        #boss {
+          top: 7px;
+          right: 7px;
+          gap: 5px;
+          padding: 4px 6px 4px 4px;
+        }
+        #boss-art {
+          width: 30px;
+          height: 30px;
+        }
+        #boss-head {
+          font-size: 9px;
+        }
+        #boss-bar {
+          margin-top: 3px;
+          height: 6px;
+        }
+        #boss-hp {
+          font-size: 9px;
+          margin-top: 1px;
+        }
+        #celebrate {
+          width: min(300px, calc(100% - 30px));
+          padding: 8px 16px;
+        }
+        #celebrate b {
+          font-size: 24px;
+        }
+        #celebrate span {
+          font-size: 12px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #celebrate {
+          animation: none !important;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1292,8 +1587,10 @@
         </div>
         <span id="label">PUSH-UPS TO DO</span>
         <div id="progress" hidden>
+          <div id="next-row">
+            <span id="progress-text"></span><span id="progress-count"></span>
+          </div>
           <div id="bar"><i></i><span id="ticks"></span></div>
-          <span id="progress-text"></span>
         </div>
         <div id="setline" hidden></div>
         <div id="subline" hidden></div>

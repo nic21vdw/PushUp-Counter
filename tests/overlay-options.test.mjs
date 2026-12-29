@@ -273,3 +273,10 @@ test("the framing advice is on unless it is turned off", () => {
   assert.equal(parse("coach=0").coach, false);
   assert.equal(parse("coach=nope").coach, true, "junk leaves the help on");
 });
+
+test("visual effects are optional", () => {
+  assert.equal(parse("").fx, false);
+  assert.equal(parse("fx=1").fx, true);
+  assert.equal(parse("").voice, false);
+  assert.equal(parse("voice=1").voice, true);
+});

@@ -33,16 +33,12 @@ const session = (over = {}) => ({
 test("the scene reads DONE / TARGET with reps in flight already counted", () => {
   const hud = hudModel({ done: 19, session: session() }, { pendingReps: 1 });
   assert.equal(hud.big, "20");
-  assert.equal(hud.targetText, "/ 50");
+  assert.equal(hud.targetText, "50");
   assert.equal(hud.phaseText, "SET 2 LIVE");
-  assert.match(
-    hud.progressText,
-    /^30 to go · next: Chat picks the next game at 25/,
-  );
-  assert.deepEqual(
-    hud.ticks.map((t) => t.pct),
-    [50],
-  );
+  assert.equal(hud.progressText, "NEXT: Chat picks the next game");
+  assert.equal(hud.progressCount, "20 / 25");
+  assert.equal(hud.fraction, 0.8);
+  assert.deepEqual(hud.ticks, []);
 });
 
 test("rest shows a timer, a scene pause says paused, a finished goal says so", () => {
@@ -140,4 +136,42 @@ test("tracking quality only names a fix the measurements support", () => {
     "poor",
   );
   assert.equal(clock(65_000), "1:05");
+});
+
+test("the next real milestone remains visible after the goal is completed", () => {
+  const hud = hudModel({
+    done: 21,
+    session: session({
+      target: 10,
+      milestones: [
+        { at: 25, label: "Chat picks the next game" },
+        { at: 10, label: "Warm-up done" },
+      ],
+    }),
+  });
+  assert.equal(hud.targetText, "10");
+  assert.equal(hud.progressText, "NEXT: Chat picks the next game");
+  assert.equal(hud.progressCount, "21 / 25");
+  assert.equal(hud.fraction, 21 / 25);
+  assert.equal(hud.ticks[0].reached, true);
+});
+
+test("the closest target wins and undo restores progress without inventing a target", () => {
+  const value = session({
+    target: 20,
+    milestones: [{ at: 25, label: "Next" }],
+  });
+  const before = hudModel({ done: 19, session: value });
+  assert.equal(before.progressText, "NEXT: GOAL");
+  assert.equal(before.progressCount, "19 / 20");
+  const crossed = hudModel({ done: 20, session: value });
+  assert.equal(crossed.progressText, "NEXT: Next");
+  const undone = hudModel({ done: 19, session: value });
+  assert.equal(undone.progressText, "NEXT: GOAL");
+  const none = hudModel({
+    done: 0,
+    session: session({ target: null, milestones: [] }),
+  });
+  assert.equal(none.progressText, "NO TARGET SET");
+  assert.equal(none.fraction, 0);
 });

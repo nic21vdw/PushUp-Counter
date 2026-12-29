@@ -64,35 +64,44 @@ export function hudModel(state, context = {}) {
   const rawLeft = (state.rawLeft ?? state.left ?? 0) - pendingReps;
   const big = display === "left" ? format(Math.max(0, rawLeft)) : format(done);
   const targetText =
-    display === "goal" && target !== null ? `/ ${format(target)}` : null;
+    display === "goal" && target !== null ? `${format(target)}` : null;
 
-  const fraction =
-    target !== null && target > 0 ? Math.min(1, Math.max(0, done / target)) : 0;
-  const ticks =
-    target !== null && target > 0
-      ? (session?.milestones ?? [])
-          .filter((m) => m.at > 0 && m.at < target)
-          .map((m) => ({
-            pct: (m.at / target) * 100,
-            reached: done >= m.at,
-            label: m.label,
-          }))
-      : [];
+  const milestones = (session?.milestones ?? [])
+    .filter((m) => Number.isFinite(m.at) && m.at > 0)
+    .sort((a, b) => a.at - b.at);
+  const nextMilestone = milestones.find((m) => m.at > done);
+  const nextGoal = target !== null && target > done ? target : null;
+  const next =
+    nextMilestone && (nextGoal === null || nextMilestone.at <= nextGoal)
+      ? { at: nextMilestone.at, label: nextMilestone.label || "MILESTONE" }
+      : nextGoal !== null
+        ? { at: nextGoal, label: "GOAL" }
+        : null;
+  const fraction = next
+    ? Math.min(1, Math.max(0, done / next.at))
+    : complete
+      ? 1
+      : 0;
+  const ticks = next
+    ? milestones
+        .filter((m) => m.at < next.at)
+        .map((m) => ({
+          pct: (m.at / next.at) * 100,
+          reached: done >= m.at,
+          label: m.label,
+        }))
+    : [];
+  const progressText = next
+    ? `NEXT: ${next.label}`
+    : complete
+      ? "GOAL COMPLETE"
+      : "NO TARGET SET";
+  const progressCount = next
+    ? `${format(done)} / ${format(next.at)}`
+    : complete
+      ? `${format(done)} / ${format(target)}`
+      : `${format(done)} REPS`;
 
-  const next = (session?.milestones ?? []).find((m) => m.at > done);
-  let progressText;
-  if (target === null) progressText = `${format(done)} this stream`;
-  else if (complete)
-    progressText =
-      done > target
-        ? `Goal done · ${format(done - target)} extra`
-        : "Goal done";
-  else progressText = `${format(target - done)} to go`;
-  if (next && (target === null || next.at <= target))
-    progressText += ` · next: ${next.label || next.at} at ${format(next.at)}`;
-
-  // The big number is the stream total and the combo pill is the live streak,
-  // so this line carries only what neither of those says.
   const setline = session
     ? [
         session.setNumber > 0
@@ -115,6 +124,7 @@ export function hudModel(state, context = {}) {
     fraction,
     ticks,
     progressText,
+    progressCount,
     setline,
     boss: boss
       ? {

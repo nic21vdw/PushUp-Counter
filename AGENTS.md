@@ -148,7 +148,7 @@ announcer off so two voices never talk over each other.
 
 - `?demo=1` fires fake reps on a timer and never banks one. Use it to see or
   hear a change without getting on the floor.
-- `?fx=0` drops the 3D layer, `?voice=0` the announcer.
+- `?fx=1` enables the 3D layer and `?voice=1` enables the announcer. Both default off; the selected rep sound is unchanged. Rest taunts are suppressed on the overlay.
 - three.js comes from jsdelivr, pinned to 0.170.0. If it cannot load, or the
   machine only has software WebGL, the page runs exactly as it did before.
 - The stage is throttled so the pose detector keeps 25+ samples/s. Check the
