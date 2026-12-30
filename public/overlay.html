@@ -410,6 +410,7 @@
       }
     </style>
     <link rel="stylesheet" href="/arcade.css" />
+    <link rel="stylesheet" href="/coach.css" />
   </head>
   <body>
     <video id="video" playsinline muted></video>
@@ -687,6 +688,67 @@
       </footer>
     </div>
 
+    <aside id="practice" hidden>
+      <div id="lights"></div>
+      <div id="ring"></div>
+      <div id="floor"></div>
+      <span id="practice-tag">Preview <b>12 reps</b></span>
+    </aside>
+    <section id="crowd" hidden aria-label="Supportive chat">
+      <div id="crowd-head">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 3h18v13H11l-6 5v-5H3z" fill="currentColor" />
+          <path d="M7 10h2m2 0h2m2 0h2" stroke="#12122b" stroke-width="2.4" />
+        </svg>
+        <b id="crowd-label">Chat cheers</b>
+        <span id="crowd-source"></span>
+      </div>
+      <strong id="crowd-text" role="status" aria-atomic="true"></strong>
+    </section>
+    <div id="count-in" hidden aria-live="assertive"></div>
+    <section id="booth" aria-label="Hype coach" hidden>
+      <div id="mix-head">
+        <span id="meter" aria-hidden="true"
+          ><i></i><i></i><i></i><i></i><i></i
+        ></span>
+        <b>Hype coach</b>
+        <span id="voice-mode"></span>
+      </div>
+      <div id="cue" role="status" aria-atomic="true">Ready when you are.</div>
+      <div id="actions">
+        <button id="countdown" type="button">Start set</button>
+        <button id="break" type="button">Rest</button>
+        <button id="repeat" type="button" title="Replay the last coach cue">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 10a8 8 0 1 1 1 7M5 4v6h6" />
+          </svg>
+          Replay
+        </button>
+        <button id="quiet" type="button" aria-pressed="false">Mute</button>
+      </div>
+      <div id="mixer">
+        <button id="talk" type="button" aria-pressed="true">Voice on</button>
+        <button
+          id="read"
+          type="button"
+          aria-pressed="false"
+          title="Speak only approved cheers, at most once every 24 seconds"
+        >
+          Read chat off
+        </button>
+        <label for="level">Mix</label
+        ><input
+          id="level"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          value="80"
+          aria-label="Coach and effects volume"
+        />
+        <output id="percent" for="level"></output>
+      </div>
+    </section>
     <div id="status" hidden></div>
 
     <script type="module" src="/js/overlay.js"></script>

@@ -16,3 +16,4 @@ node_modules/
 # Populate with: npm run fetch-assets
 public/vendor/
 stream-log.jsonl
+public/coach-voice/

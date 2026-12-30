@@ -10,6 +10,7 @@
  * over your scene as a single browser source.
  */
 
+import { startCoach } from "./coach.js";
 import { RepCounter, DEFAULT_OPTIONS } from "./rep-counter.js";
 import { anglesFromLandmarks } from "./pose-math.js";
 import { CounterClient } from "./counter-client.js";
@@ -26,6 +27,7 @@ import { hudModel, CelebrationGate, trackingQuality } from "./scene-hud.js";
 
 const params = new URLSearchParams(location.search);
 const options = parseOverlayOptions(params);
+if (options.demo) document.title = "Hype Coach Preview";
 const spectator = !options.count && !options.video;
 document.body.dataset.count = options.count ? "1" : "0";
 
@@ -214,6 +216,7 @@ function followServerDetection(state) {
   counter.configure({ ...DEFAULT_OPTIONS, ...urlDetection, ...detection });
 }
 
+let booth = null;
 const client = new CounterClient({
   clientId,
   onState: (state) => {
@@ -234,12 +237,15 @@ const client = new CounterClient({
       clearTimeout(celebrateTimer);
       celebrateEl.hidden = true;
     }
+    booth?.observe(state, rewards);
     followServerHype(before, state);
     // Said on the tracker, not just the status page: this is the window that is
     // open while you decide whether the number in front of you is right.
     setStatus("count", state.warning ?? "");
-    followServerCamera(state);
-    followServerSound(state);
+    if (!options.demo) {
+      followServerCamera(state);
+      followServerSound(state);
+    }
   },
   onPending: (count) => {
     pendingReps = count;
@@ -248,7 +254,10 @@ const client = new CounterClient({
   onError: (message) => setStatus("server", message),
   onRefused: (message) => setStatus("server", message, "info"),
   // A number that stopped updating is worse than an obviously dimmed one.
-  onConnection: (up) => panel.classList.toggle("offline", !up),
+  onConnection: (up) => {
+    panel.classList.toggle("offline", !up);
+    booth?.connection(up);
+  },
 });
 
 const format = (n) => Number(n).toLocaleString("en-US");
@@ -399,15 +408,27 @@ const repSound = new RepSound({
   volume: options.volume,
 });
 
-// OBS runs browser sources with autoplay allowed, so the chirp is live from the
-// first rep there. A browser has to be touched first, and the tracker is a page
-// you leave running — so the first click or key anywhere on it opens the device.
-if (repSound.enabled) {
-  const arm = () => repSound.arm();
-  for (const event of ["pointerdown", "keydown"]) {
-    window.addEventListener(event, arm, { once: true, passive: true });
-  }
-  repSound.arm();
+if (options.count) {
+  booth = startCoach({
+    sound: repSound,
+    demo: options.demo,
+    voice: options.voice,
+    reduced: motionOff,
+    control: (action) => client.control(action),
+    onState: (state) => client.onState(state),
+    onRep: () => {
+      flashRep();
+      booth.impact();
+      if (director)
+        hypeRep({
+          depth: 80,
+          top: 165,
+          durationMs: 1390,
+          score: 95,
+          grade: "perfect",
+        });
+    },
+  });
 }
 
 /**
@@ -467,16 +488,18 @@ const soundFromUrl = params.has("sound");
 const volumeFromUrl = params.has("volume");
 
 function followServerSound(state) {
+  const previous = repSound.preset,
+    volume = repSound.volume;
   if (!soundFromUrl && state.sound !== undefined && state.sound !== null) {
     repSound.setPreset(options.count ? state.sound : null);
-    announcer?.setEnabled(repSound.preset === "hype");
     if (options.count) syncSoundInput(repSound.preset);
   }
   if (!volumeFromUrl && typeof state.volume === "number") {
     repSound.setVolume(state.volume);
-    announcer?.setVolume(Math.min(1, state.volume * 2));
     if (optVolume) syncVolumeInput(state.volume);
   }
+  if (previous !== repSound.preset || volume !== repSound.volume)
+    booth?.soundChanged();
 }
 
 function syncSoundInput(preset) {
@@ -527,15 +550,15 @@ async function buildOptions() {
   optSound.value = options.sound ?? "off";
   if (options.count) syncSoundInput(repSound.preset);
 
-  syncVolumeInput(options.volume);
+  syncVolumeInput(repSound.volume);
 
   optSound.addEventListener("change", () => {
     const chosen = optSound.value === "off" ? null : optSound.value;
     repSound.setPreset(options.count ? chosen : null);
-    announcer?.setEnabled(repSound.preset === "hype");
+    booth?.soundChanged();
     // A sound you cannot hear is indistinguishable from one that failed, and
     // this is the moment you are listening for it.
-    repSound.play();
+    booth?.test();
     savePrefs({ sound: chosen }, "Saved");
   });
 
@@ -543,10 +566,10 @@ async function buildOptions() {
     const volume = Number(optVolume.value) / 100;
     syncVolumeInput(volume);
     repSound.setVolume(volume);
-    announcer?.setVolume(Math.min(1, volume * 2));
+    booth?.soundChanged();
   });
   optVolume.addEventListener("change", () => {
-    repSound.play();
+    booth?.test();
     savePrefs({ volume: Number(optVolume.value) / 100 }, "Saved");
   });
 
@@ -607,12 +630,13 @@ async function refreshCameraList() {
 // never will, so nothing here can reach the stream.
 let hideControls;
 function showControls() {
-  if (spectator) return;
+  if (spectator || options.demo) return;
   pointerSeen = true;
   document.body.dataset.pointer = "1";
   clearTimeout(hideControls);
   hideControls = setTimeout(() => {
     if (optionsEl.hidden) document.body.dataset.pointer = "0";
+    if (!options.setup && optionsEl.hidden) tuneEl.hidden = true;
   }, 2600);
 }
 
@@ -672,7 +696,7 @@ function handlePose({ landmarks, worldLandmarks, timestamp }) {
   if (result.repCompleted) {
     detectedThisSession += 1;
     if (options.demo || !options.count || canCount()) {
-      repSound.play();
+      booth?.impact();
       tracker?.flash();
       flashRep();
       if (options.count && !options.demo)
@@ -683,7 +707,10 @@ function handlePose({ landmarks, worldLandmarks, timestamp }) {
     }
   }
 
-  if (isSetupView()) {
+  if (
+    options.setup ||
+    (!setupWasNamed && document.body.dataset.pointer === "1")
+  ) {
     // The numbers you need to set the thresholds, where you can see them while
     // doing the movement. Off on stream.
     //
@@ -775,7 +802,7 @@ const GRADE_TEXT = {
   perfect: "PERFECT",
   great: "GREAT",
   good: "GOOD",
-  sloppy: "SLOPPY",
+  sloppy: "RESET FORM",
 };
 const reducedMotion =
   globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -783,7 +810,6 @@ const reducedMotion =
 const STAGE_WAIT_MS = 4000;
 
 let director = null;
-let announcer = null;
 let stage = null;
 let gradeTimer = null;
 let hypeTimer = null;
@@ -798,11 +824,6 @@ function emit(events) {
   if (events?.length) {
     try {
       stage?.handle(events);
-    } catch (err) {
-      console.error(err);
-    }
-    try {
-      announcer?.handle(events);
     } catch (err) {
       console.error(err);
     }
@@ -894,68 +915,14 @@ async function startHype() {
     return;
   }
 
-  if (options.count && options.voice) {
-    try {
-      const { HypeAnnouncer } = await import("./hype-announcer.js");
-      announcer = new HypeAnnouncer({
-        volume: Math.min(1, repSound.volume * 2),
-      });
-      announcer.setEnabled(repSound.preset === "hype");
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
   const opening = director.start(currentHype());
   emit(opening);
   hypeTimer = setInterval(() => emit(director.tick(performance.now())), 1000);
-  if (options.demo) runDemo();
 
   if (options.fx && !motionOff) {
     const ready = await within(loadStage(), STAGE_WAIT_MS);
     ready?.handle(opening);
   }
-}
-
-/** Fake reps for `?demo=1`. Nothing reaches the server. */
-function runDemo() {
-  const grades = ["perfect", "great", "great", "good", "good", "sloppy"];
-  let fakeDone = 0;
-  const step = () => {
-    fakeDone += 1;
-    const grade = grades[Math.floor(Math.random() * grades.length)];
-    const score = { perfect: 95, great: 82, good: 64, sloppy: 40 }[grade];
-    const owed = serverState?.owed || 60;
-    const left = owed - fakeDone;
-    if (serverState) {
-      serverState = {
-        ...serverState,
-        rawLeft: left,
-        left: Math.max(0, left),
-        done: fakeDone,
-        owed,
-      };
-      render();
-    }
-    repSound.play();
-    tracker?.flash();
-    flashRep();
-    emit(
-      director.rep({
-        at: performance.now(),
-        rep: { depth: 80, top: 165, durationMs: 900, score, grade },
-        left,
-        done: fakeDone,
-        owed,
-      }),
-    );
-    const pause =
-      Math.random() < 0.08
-        ? 4000 + Math.random() * 3000
-        : 450 + Math.random() * 900;
-    setTimeout(step, pause);
-  };
-  setTimeout(step, 1500);
 }
 
 /* -------------------------------------------------------------- coaching */
@@ -990,9 +957,10 @@ function showCoaching(framing, result) {
   // measure in the first place.
   // Nothing else on screen explains a silent tracker, and a browser will hold
   // the sound back for ever until the page has been clicked once.
-  const muted = repSound.needsGesture
-    ? "Click the window once to turn the sound on."
-    : null;
+  const muted =
+    repSound.needsGesture && !booth
+      ? "Click the window once to turn the sound on."
+      : null;
   const message = framing.ok ? (muted ?? formNote(result)) : framing.message;
   const code = framing.ok ? (message ? `form:${message}` : null) : framing.code;
 
@@ -1166,13 +1134,20 @@ window.addEventListener("pagehide", () => {
   clearTimeout(retryTimer);
   tracker?.stop();
   client.stop();
+  booth?.dispose();
   repSound.stop();
   clearInterval(hypeTimer);
-  announcer?.dispose();
   stage?.dispose();
 });
 
 async function boot() {
+  if (options.demo) {
+    optionsOpen.hidden = true;
+    booth?.init();
+    if (booth) startHype().catch((err) => console.error(err));
+    return;
+  }
+  booth?.init();
   // Paint immediately rather than showing a dash until the first event, and
   // learn the saved camera before opening one — starting on the default and
   // swapping a moment later would drop and re-acquire the device for nothing.
@@ -1180,6 +1155,7 @@ async function boot() {
     const state = await (await fetch("/api/state")).json();
     serverState = state;
     celebrations.take(state);
+    booth?.observe(state, []);
     render();
     if (state.cameraChosen) activeCamera = state.camera ?? null;
     else if (!options.camera && state.camera) activeCamera = state.camera;
@@ -1188,8 +1164,7 @@ async function boot() {
     /* the SSE connection below will fill this in */
   }
 
-  if (!spectator || options.fx || options.demo)
-    startHype().catch((err) => console.error(err));
+  if (!spectator || options.fx) startHype().catch((err) => console.error(err));
 
   // The tile is the point of this layout, so open the camera whenever it is
   // shown — even with counting off, a display-only duplicate still wants the
@@ -1213,10 +1188,8 @@ async function boot() {
 
   if (!spectator) await buildOptions().catch((err) => console.error(err));
 
-  if (!options.demo) {
-    client.connect();
-    if (options.count) client.resume();
-  }
+  client.connect();
+  if (options.count) client.resume();
   watchObsScene();
 }
 

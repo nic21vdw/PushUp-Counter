@@ -141,15 +141,15 @@ copyrighted recordings from untrusted sites. Point at this folder instead.
 
 ## Hype mode
 
-The 3D layer (`hype-stage.js`), the announcer (`hype-director.js` decides what
-happened, `hype-announcer.js` says it, `hype-lines.js` is the script) and graded
-reps (`rep.grade` from `RepCounter.update`) all hang off `startHype()` in
-`overlay.js`. `hype` is the default rep sound; any other sound preset turns the
-announcer off so two voices never talk over each other.
+The tracker uses `coach.js` with `coach-events.js` for confirmed cues,
+`coach-audio.js` for one voice at a time and `coach-fx.js` for synthesized hits.
+Only the counting page runs the coach. Hype is the default. Other presets keep
+their original sound. The optional 3D stage and grade displays use `startHype()`.
 
-- `?demo=1` fires fake reps on a timer and never banks one. Use it to see or
-  hear a change without getting on the floor.
-- `?fx=1` enables the 3D layer and `?voice=1` enables the announcer. Both default off; the selected rep sound is unchanged. Rest taunts are suppressed on the overlay.
+- `/overlay.html?demo=1` runs a 12-rep practice set after Play set. It skips the camera, chat sockets, telemetry, preference writes and all counter APIs.
+- `?fx=1` enables the 3D layer. Coach voice defaults on after a gesture. `?voice=0` starts it silent. Read chat is opt-in per page and uses only fixed lines for approved cheers from local ports 8080 and 8090.
+- The private voice pack is in ignored `public/coach-voice/`. Its index maps cue names to owner or local MP3 files. Keep these files out of git and out of the shuffle folder. Missing clips use local browser speech or captions. The app never calls a speech service.
+- The OBS subscriber card can have a different multiplier. The tracker follows `/api/state` for actual debt and credit. Changes to static files take effect on a fresh page load.
 - three.js comes from jsdelivr, pinned to 0.170.0. If it cannot load, or the
   machine only has software WebGL, the page runs exactly as it did before.
 - The stage is throttled so the pose detector keeps 25+ samples/s. Check the

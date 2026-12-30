@@ -86,7 +86,7 @@ export const DEFAULT_OVERLAY_OPTIONS = {
   /** The 3D layer: particles, shockwaves, combo fire. Off keeps the plain panel. */
   fx: false,
   /** The hype announcer that calls combos, milestones and the countdown. */
-  voice: false,
+  voice: true,
   /** Fake reps on a timer, for trying the show without getting on the floor. Never banks a rep. */
   demo: false,
   /** Show the detector's live readout while you tune. Never use on stream. */
